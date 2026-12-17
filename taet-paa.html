@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f3d3e">
 <title>Tæt på – Sumatravej 57 A-E, 2300 København S</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <style>
   :root{
     --bg:#f5f4ef; --card:#ffffff; --ink:#1d2321; --muted:#5f6b66; --line:#e3e1d8;
@@ -51,6 +51,9 @@
   .err{color:var(--bad)}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.92rem}
   .kv dt{color:var(--muted)} .kv dd{margin:0}
+  .ref{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(43,108,176,.08);border:1px solid rgba(43,108,176,.25);font-size:.86rem}
+  .ref h3{margin:0 0 6px;font-size:.92rem}
+  .ref table{font-size:.84rem} .ref td,.ref th{padding:4px 3px}
   footer{max-width:1180px;margin:10px auto 30px;padding:0 14px;color:var(--muted);font-size:.82rem}
   .legend{font-size:.8rem;color:var(--muted);margin-top:6px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px;vertical-align:middle}
@@ -79,11 +82,11 @@
 
   <div class="grid">
     <section class="card" id="c-adr"><h2>📍 Stedet</h2><p class="lead">Adresse, matrikel og distrikter (DAR via kommunen)</p><div class="body loading">Henter …</div></section>
-    <section class="card" id="c-trae"><h2>🌳 Træerne udenfor</h2><p class="lead">Kommunens gadetræer inden for 75 m – art og alder</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-trae"><h2>🌳 Træerne udenfor</h2><p class="lead">Kommunens nærmeste gadetræer – art, alder og afstand</p><div class="body loading">Henter …</div></section>
     <section class="card" id="c-grav"><h2>🚧 Hvad graves og tillades på gaden</h2><p class="lead">Aktive og kommende gravetilladelser og råden over vej inden for 250 m</p><div class="body loading">Henter …</div></section>
     <section class="card" id="c-ler"><h2>⚡ Ledninger i jorden (LER)</h2><p class="lead">Ledningsejerregistret</p><div class="body"></div></section>
-    <section class="card" id="c-stoej"><h2>🔊 Trafikstøj ved facaden</h2><p class="lead">Kommunens vejstøjkortlægning 2022, beregnet pr. bolig</p><div class="body loading">Henter …</div></section>
-    <section class="card" id="c-luft"><h2>🌫️ Luftkvalitet på gaden</h2><p class="lead">Copenhagen Air View – målebilsdata pr. vejstykke (kommunens datasæt maj 2021)</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-stoej"><h2>🔊 Trafikstøj ved facaden</h2><p class="lead">Kommunens vejstøjkortlægning 2022, beregnet pr. bolig – med sundhedsfaglige pejlemærker</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-luft"><h2>🌫️ Luftkvalitet på gaden</h2><p class="lead">Copenhagen Air View – målebilsdata pr. vejstykke (kommunens datasæt maj 2021) – med sundhedsfaglige pejlemærker</p><div class="body loading">Henter …</div></section>
     <section class="card" id="c-sol"><h2>☀️ Tagenes solpotentiale</h2><p class="lead">Kommunens solcellepotentiale pr. bygning</p><div class="body loading">Henter …</div></section>
     <section class="card" id="c-vand"><h2>🌧️ Under vand ved 100-årsregn i 2110?</h2><p class="lead">Kommunens skybrudsmodel, 100-årshændelse i år 2110</p><div class="body loading">Henter …</div></section>
     <section class="card" id="c-plan"><h2>📐 Lokalplan og P-zone</h2><p class="lead">Gældende planer der dækker adressepunktet</p><div class="body loading">Henter …</div></section>
@@ -93,10 +96,10 @@
 
 <footer>
   Data hentes direkte i din browser fra Københavns Kommunes kortserver (wfs-kbhkort.kk.dk) hver gang siden åbnes. Intet er gemt eller redigeret.
-  Kort: © OpenStreetMap-bidragydere. Siden giver ikke juridisk eller teknisk rådgivning – brug altid den officielle kilde ved beslutninger.
+  Sundhedsfaglige pejlemærker: WHO Environmental Noise Guidelines (2018), WHO Global Air Quality Guidelines (2021), Miljøstyrelsens vejledende støjgrænse for boliger og EU’s luftkvalitetsgrænseværdier. Kort: © OpenStreetMap-bidragydere. Siden giver ikke juridisk eller teknisk rådgivning – brug altid den officielle kilde ved beslutninger.
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script>
 "use strict";
 const WFS = "https://wfs-kbhkort.kk.dk/k101/ows";
@@ -180,8 +183,15 @@ function fail(id, e, urls = []) {
 }
 
 /* ---------- kort ---------- */
-const map = L.map("map", {scrollWheelZoom: false, tap: true}).setView([55.6468, 12.6335], 17);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap"}).addTo(map);
+// Hvis kortbiblioteket ikke kan indlæses, kører resten af siden videre uden kort.
+const HAS_MAP = typeof window.L !== "undefined";
+if (!HAS_MAP) {
+  const stub = {addTo() { return stub; }, bindPopup() { return stub; }};
+  window.L = {circleMarker: () => stub, geoJSON: () => stub, layerGroup: () => stub};
+  document.getElementById("map").innerHTML = '<p class="small" style="padding:12px">Kortet kunne ikke indlæses. Data nedenfor er hentet som normalt.</p>';
+}
+const map = HAS_MAP ? L.map("map", {scrollWheelZoom: false, tap: true}).setView([55.6468, 12.6335], 17) : {setView() {}, removeLayer() {}};
+if (HAS_MAP) L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap"}).addTo(map);
 let layers = {};
 function resetLayers() {
   Object.values(layers).forEach(l => map.removeLayer(l));
@@ -237,29 +247,36 @@ function renderAddress(A) {
 }
 
 async function renderTrees(A) {
-  const url = wfsUrl("gadetraer", {SRSNAME: "EPSG:4326", BBOX: bbox(A.E, A.N, 75)});
+  const R = 250, NEAR = 75;
+  const url = wfsUrl("gadetraer", {SRSNAME: "EPSG:4326", BBOX: bbox(A.E, A.N, R)});
   try {
     const j = await getJSON(url);
     const here = [A.lon, A.lat], yr = NOW.getFullYear();
     const rows = (j.features || []).map(f => {
       const p = f.properties, c = f.geometry.coordinates, py = parseInt(p.planteaar, 10);
       return {p, c, d: haversine(here, c), age: isNaN(py) ? null : yr - py, py: isNaN(py) ? null : py};
-    }).filter(r => r.d <= 75).sort((a, b) => a.d - b.d);
-    rows.forEach(r => L.circleMarker(ll(r.c), {radius: 6, color: "#fff", weight: 1, fillColor: "#2f855a", fillOpacity: .95})
-      .bindPopup(`<b>${esc(r.p.dansk_navn || r.p.slaegtsnavn)}</b> <i>${esc(r.p.traeart)}</i><br>Plantet ${esc(r.p.planteaar)}${r.age != null ? ` (ca. ${r.age} år)` : ""}`).addTo(layers.trae));
-    if (!rows.length) return setBody("c-trae", `<p>Kommunen har ingen registrerede gadetræer inden for 75 m.</p>${src([url])}`);
-    const ages = rows.filter(r => r.age != null).map(r => r.age);
-    const arter = Object.entries(rows.reduce((m, r) => (m[r.p.dansk_navn || r.p.slaegtsnavn || "Ukendt"] = (m[r.p.dansk_navn || r.p.slaegtsnavn || "Ukendt"] || 0) + 1, m), {}))
+    }).filter(r => r.d <= R).sort((a, b) => a.d - b.d);
+    const nearby = rows.slice(0, 15);
+    nearby.forEach(r => L.circleMarker(ll(r.c), {radius: 6, color: "#fff", weight: 1, fillColor: "#2f855a", fillOpacity: .95})
+      .bindPopup(`<b>${esc(r.p.dansk_navn || r.p.slaegtsnavn)}</b> <i>${esc(r.p.traeart)}</i><br>Plantet ${esc(r.p.planteaar)}${r.age != null ? ` (ca. ${r.age} år)` : ""}<br>${fmt(r.d)} m fra adressen`).addTo(layers.trae));
+    if (!rows.length) return setBody("c-trae", `<p>Kommunen har ingen registrerede gadetræer inden for ${R} m.</p>${src([url])}`);
+    const inNear = rows.filter(r => r.d <= NEAR).length;
+    const name = r => r.p.dansk_navn || r.p.slaegtsnavn || "Ukendt art";
+    const n0 = rows[0];
+    const ages = nearby.filter(r => r.age != null).map(r => r.age);
+    const arter = Object.entries(nearby.reduce((m, r) => (m[name(r)] = (m[name(r)] || 0) + 1, m), {}))
       .sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} (${v})`).join(", ");
-    const special = rows.filter(r => r.p.saerligt_trae === "ja" || (r.p.fredet_beskyttet_trae && r.p.fredet_beskyttet_trae !== "Ikke registreret"));
+    const special = nearby.filter(r => r.p.saerligt_trae === "ja" || (r.p.fredet_beskyttet_trae && r.p.fredet_beskyttet_trae !== "Ikke registreret"));
     setBody("c-trae", `
-      <div class="big">${rows.length} træer</div>
-      <p>${arter}.${ages.length ? ` Alder: ${Math.min(...ages)}–${Math.max(...ages)} år (plantet ${Math.min(...rows.filter(r=>r.py).map(r=>r.py))}–${Math.max(...rows.filter(r=>r.py).map(r=>r.py))}).` : ""}
+      <div class="big">Nærmeste: ${fmt(n0.d)} m</div>
+      <p>${esc(name(n0))}${n0.py ? `, plantet ${n0.py} (ca. ${n0.age} år)` : ""}.
+      ${inNear ? `${inNear} gadetræ${inNear === 1 ? "" : "er"} inden for ${NEAR} m.` : `Ingen gadetræer inden for ${NEAR} m – de nærmeste står længere væk.`}</p>
+      <p class="small">De ${nearby.length} nærmeste: ${arter}.${ages.length ? ` Alder ${Math.min(...ages) === Math.max(...ages) ? Math.min(...ages) : Math.min(...ages) + "–" + Math.max(...ages)} år.` : ""}
       ${special.length ? ` <span class="chip info">${special.length} særlige/beskyttede</span>` : ""}</p>
       <div class="scroll"><table><thead><tr><th>Afstand</th><th>Træ</th><th>Plantet</th><th>Alder</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td>${fmt(r.d)} m</td><td>${esc(r.p.dansk_navn || r.p.slaegtsnavn)}<div class="small"><i>${esc(r.p.traeart)}</i></div></td><td>${esc(r.p.planteaar || "–")}</td><td>${r.age != null ? r.age + " år" : "–"}</td></tr>`).join("")}
+      ${nearby.map(r => `<tr><td>${fmt(r.d)} m</td><td>${esc(name(r))}<div class="small"><i>${esc(r.p.traeart)}</i></div></td><td>${esc(r.p.planteaar || "–")}</td><td>${r.age != null ? r.age + " år" : "–"}</td></tr>`).join("")}
       </tbody></table></div>
-      <p class="small">Alder er beregnet som ${yr} minus planteår; træet kan have været nogle år gammelt ved plantning.</p>${src([url])}`);
+      <p class="small">Kun kommunens registrerede gadetræer; træer i private haver, gårde og parker indgår ikke. Alder = ${yr} minus planteår (træet var typisk nogle år gammelt ved plantning).</p>${src([url])}`);
   } catch (e) { fail("c-trae", e, [url]); }
 }
 
@@ -321,11 +338,28 @@ function renderLER(A) {
     <p>Skal du selv grave ved ${esc(A.list[0].vejnavn)} ${esc(A.list.map(x => x.husnr).join("/"))}: opret en graveforespørgsel på <a href="https://ler.dk" target="_blank" rel="noopener">ler.dk</a> før arbejdet går i gang.</p>`;
 }
 
+// Sundhedsfaglige pejlemærker for vejtrafikstøj (se kilder i referenceboksen)
+const NOISE = {whoLden: 53, whoLnight: 45, mstLden: 58, kkHigh: 68};
 function noiseChip(db) {
   if (db == null) return "";
-  if (db >= 68) return `<span class="chip bad">Over 68 dB</span>`;
-  if (db >= 58) return `<span class="chip warn">Over 58 dB</span>`;
-  return `<span class="chip ok">Under 58 dB</span>`;
+  if (db >= NOISE.kkHigh) return `<span class="chip bad">Over ${NOISE.kkHigh} dB</span>`;
+  if (db >= NOISE.mstLden) return `<span class="chip bad">Over Miljøstyrelsens ${NOISE.mstLden} dB</span>`;
+  if (db >= NOISE.whoLden) return `<span class="chip warn">Over WHO's ${NOISE.whoLden} dB</span>`;
+  return `<span class="chip ok">Under WHO's ${NOISE.whoLden} dB</span>`;
+}
+function nightChip(db) {
+  if (db == null) return "";
+  return db >= NOISE.whoLnight ? `<span class="chip warn">Over WHO's ${NOISE.whoLnight} dB om natten</span>` : `<span class="chip ok">Under WHO's ${NOISE.whoLnight} dB om natten</span>`;
+}
+function noiseRef(maxLden, maxNight) {
+  const row = (lbl, val, lim, kind) => `<tr><td>${lbl}</td><td>${lim} dB</td><td>${kind}</td><td>${val == null ? "–" : (val < lim ? `<span class="chip ok">${fmt(lim - val, 1)} dB under</span>` : `<span class="chip ${lim === NOISE.whoLden || lim === NOISE.whoLnight ? "warn" : "bad"}">${fmt(val - lim, 1)} dB over</span>`)}</td></tr>`;
+  return `<div class="ref"><h3>Sundhedsperspektiv</h3>
+    <table><thead><tr><th>Pejlemærke</th><th>Værdi</th><th>Type</th><th>Her (højeste)</th></tr></thead><tbody>
+    ${row("WHO, døgn (L<sub>den</sub>)", maxLden, NOISE.whoLden, "Sundhedsbaseret anbefaling (2018)")}
+    ${row("WHO, nat (L<sub>night</sub>)", maxNight, NOISE.whoLnight, "Sundhedsbaseret anbefaling (2018)")}
+    ${row("Miljøstyrelsen (L<sub>den</sub>)", maxLden, NOISE.mstLden, "Dansk vejledende grænse for boliger")}
+    </tbody></table>
+    <p class="small" style="margin:6px 0 0">Over WHO's niveau stiger risikoen for at blive stærkt generet, få forstyrret søvn og – ved længere tids påvirkning – hjerte-kar-sygdom. Miljøstyrelsens 58 dB er en planlægningsgrænse, ikke en grænse for, hvornår støj er ufarlig. Sundhedsstyrelsen har ikke publiceret egne talværdier for vejstøj; det sundhedsfaglige pejlemærke er WHO. Støjtallene er beregnet ved facaden, ikke målt indendørs.</p></div>`;
 }
 async function renderNoise(A) {
   const vej = A.list[0].vejnavn;
@@ -335,18 +369,33 @@ async function renderNoise(A) {
     const j = await getJSON(url);
     const rows = (j.features || []).map(f => f.properties)
       .sort((a, b) => a.husnummer.localeCompare(b.husnummer, "da") || a.etage - b.etage || String(a.side).localeCompare(b.side));
-    if (!rows.length) return setBody("c-stoej", `<p>Kommunens støjkortlægning har ingen boligpunkter på denne adresse.</p>${src([url])}`);
+    if (!rows.length) return setBody("c-stoej", `<p>Kommunens støjkortlægning har ingen boligpunkter på denne adresse.</p>${noiseRef(null, null)}${src([url])}`);
     const max = Math.max(...rows.map(r => r.lden)), min = Math.min(...rows.map(r => r.lden));
+    const maxN = Math.max(...rows.map(r => r.lnight).filter(v => v != null));
     setBody("c-stoej", `
-      <div class="big">${fmt(min, 1)}–${fmt(max, 1)} dB <span class="small">L<sub>den</sub></span> ${noiseChip(max)}</div>
-      <p class="small">L<sub>den</sub> er døgnvægtet gennemsnit; L<sub>night</sub> er natten. Miljøstyrelsens vejledende grænseværdi for vejstøj ved boliger er 58 dB (L<sub>den</sub>).</p>
+      <div class="big">${fmt(min, 1)}–${fmt(max, 1)} dB <span class="small">L<sub>den</sub></span></div>
+      <p>${noiseChip(max)} ${nightChip(maxN)}</p>
+      <p class="small">L<sub>den</sub> er et døgngennemsnit, hvor aften og nat vægtes ekstra; L<sub>night</sub> er gennemsnittet om natten.</p>
       <div class="scroll"><table><thead><tr><th>Bolig</th><th>L<sub>den</sub></th><th>L<sub>night</sub></th><th>Kommuneveje</th><th>Statsveje</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${esc(r.husnummer)}${r.etage ? `, ${esc(r.etage)}. sal` : ""}${r.side ? ` ${esc(r.side)}` : ""}</td><td><b>${fmt(r.lden, 1)}</b></td><td>${fmt(r.lnight, 1)}</td><td>${fmt(r.lden_komm, 1)}</td><td>${fmt(r.lden_vd, 1)}</td></tr>`).join("")}
       </tbody></table></div>
-      <p class="small">Beregnet på mest støjbelastede facade. Bidrag fra kommuneveje og statsveje (Vejdirektoratet) er vist hver for sig; totalen er en logaritmisk sum, ikke plus.</p>${src([url])}`);
+      <p class="small">Beregnet på mest støjbelastede facade. Bidrag fra kommuneveje og statsveje (Vejdirektoratet) er vist hver for sig; totalen er en logaritmisk sum, ikke plus.</p>
+      ${noiseRef(max, maxN)}${src([url])}`);
   } catch (e) { fail("c-stoej", e, [url]); }
 }
 
+// Sundhedsfaglige pejlemærker for luft (se kilder i referenceboksen)
+const AIR = {whoNO2year: 10, whoNO2day: 25, euNO2year: 40, ufpOrient: 10000};
+function airRef(no2, ufp, bc) {
+  const st = (v, lim) => v == null ? "–" : v <= lim ? `<span class="chip ok">På/under</span>` : `<span class="chip warn">${fmt(v / lim, 1)} × over</span>`;
+  return `<div class="ref"><h3>Sundhedsperspektiv</h3>
+    <table><thead><tr><th>Stof</th><th>Pejlemærke</th><th>Her</th></tr></thead><tbody>
+    <tr><td>NO₂</td><td>WHO: ${AIR.whoNO2year} µg/m³ årsmiddel · ${AIR.whoNO2day} µg/m³ døgnmiddel<div class="small">EU-grænseværdi i dag: ${AIR.euNO2year} µg/m³ årsmiddel</div></td><td>${st(no2, AIR.whoNO2year)}</td></tr>
+    <tr><td>Ultrafine partikler</td><td>WHO: ingen talgrænse – anbefaler at måle og nedbringe<div class="small">Orientering: under ca. ${fmt(AIR.ufpOrient)} pr. cm³ følger partikeltallet typisk WHO's niveau for fine partikler</div></td><td>${ufp == null ? "–" : ufp <= AIR.ufpOrient ? `<span class="chip ok">Under orientering</span>` : `<span class="chip warn">Over orientering</span>`}</td></tr>
+    <tr><td>Sod (BC)</td><td>WHO: ingen talgrænse – anbefaler at måle og nedbringe</td><td>${bc == null ? "–" : `<span class="chip grey">Ingen grænse</span>`}</td></tr>
+    </tbody></table>
+    <p class="small" style="margin:6px 0 0">Der er ingen nedre grænse for luftforureningens sundhedsskadelige virkninger – også niveauer under WHO's anbefalinger påvirker helbredet, især for børn, ældre og personer med luftvejs- eller hjertesygdom. Sundhedsstyrelsen har ikke publiceret egne talværdier for udeluft; det sundhedsfaglige pejlemærke er WHO (2021), mens Miljøstyrelsen fastsætter de juridiske grænseværdier efter EU-reglerne. Air View-tallene er gennemsnit af mange målinger i gadeniveau og kan kun groft sammenlignes med et årsmiddel.</p></div>`;
+}
 async function renderAir(A) {
   const r = 220, dLat = r / 111320, dLon = r / (111320 * Math.cos(A.lat * Math.PI / 180));
   const url = wfsUrl("cav_25may2021", {BBOX: [A.lon - dLon, A.lat - dLat, A.lon + dLon, A.lat + dLat].map(v => v.toFixed(6)).join(",")});
@@ -356,19 +405,21 @@ async function renderAir(A) {
     const ok = v => typeof v === "number" && v > -999;
     const segs = (j.features || []).map(f => ({p: f.properties, d: distToGeom(here, f.geometry)}))
       .filter(s => ok(s.p.Mixed_NO2) || ok(s.p.Mixed_UFP) || ok(s.p.Mixed_BC)).sort((a, b) => a.d - b.d);
-    if (!segs.length) return setBody("c-luft", `<p>Målebilerne har ingen gyldige målinger på vejstykker inden for ${r} m.</p>${src([url])}`);
+    if (!segs.length) return setBody("c-luft", `<p>Målebilerne har ingen gyldige målinger på vejstykker inden for ${r} m.</p>${airRef(null, null, null)}${src([url])}`);
     const near = segs.slice(0, 5);
     const avg = k => { const v = near.map(s => s.p[k]).filter(ok); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const no2 = avg("Mixed_NO2"), ufp = avg("Mixed_UFP"), bc = avg("Mixed_BC");
     setBody("c-luft", `
       <dl class="kv">
-        <dt>NO₂</dt><dd><b>${fmt(avg("Mixed_NO2"))} µg/m³</b> <span class="small">kvælstofdioxid, primært fra trafik</span></dd>
-        <dt>Ultrafine partikler</dt><dd><b>${fmt(avg("Mixed_UFP"))} pr. cm³</b></dd>
-        <dt>Sod (black carbon)</dt><dd><b>${fmt(avg("Mixed_BC"), 1)} µg/m³</b></dd>
+        <dt>NO₂</dt><dd><b>${fmt(no2)} µg/m³</b> <span class="small">kvælstofdioxid, primært fra trafik</span></dd>
+        <dt>Ultrafine partikler</dt><dd><b>${fmt(ufp)} pr. cm³</b></dd>
+        <dt>Sod (black carbon)</dt><dd><b>${fmt(bc, 1)} µg/m³</b></dd>
       </dl>
       <p class="small">Gennemsnit af de ${near.length} nærmeste målte vejstykker (${fmt(near[0].d)}–${fmt(near[near.length - 1].d)} m væk). Værdierne er langtidsgennemsnit fra mobile målinger i gadeniveau, ikke en aktuel måling i dag.</p>
       <div class="scroll"><table><thead><tr><th>Afstand</th><th>NO₂</th><th>UFP</th><th>BC</th></tr></thead><tbody>
       ${near.map(s => `<tr><td>${fmt(s.d)} m</td><td>${ok(s.p.Mixed_NO2) ? fmt(s.p.Mixed_NO2) : "–"}</td><td>${ok(s.p.Mixed_UFP) ? fmt(s.p.Mixed_UFP) : "–"}</td><td>${ok(s.p.Mixed_BC) ? fmt(s.p.Mixed_BC, 1) : "–"}</td></tr>`).join("")}
-      </tbody></table></div>${src([url])}`);
+      </tbody></table></div>
+      ${airRef(no2, ufp, bc)}${src([url])}`);
   } catch (e) { fail("c-luft", e, [url]); }
 }
 
