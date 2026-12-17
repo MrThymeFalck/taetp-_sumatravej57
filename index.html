@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d3e">
+<title>Tæt på – Sumatravej 57 A-E, 2300 København S</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --bg:#f5f4ef; --card:#ffffff; --ink:#1d2321; --muted:#5f6b66; --line:#e3e1d8;
+    --brand:#0f3d3e; --accent:#d9822b; --ok:#2e7d4f; --warn:#b7791f; --bad:#b23a3a; --water:#2b6cb0; --tree:#2f855a;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#121615; --card:#1b201f; --ink:#e8ece9; --muted:#9aa7a1; --line:#2b3331; --brand:#7fc8b8; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  header{background:var(--brand);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 18px}
+  @media (prefers-color-scheme: dark){ header{background:#0c2b2c} }
+  header h1{margin:0;font-size:1.7rem;letter-spacing:.2px}
+  header p{margin:.25rem 0 0;opacity:.9}
+  .search{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .search input{flex:1 1 240px;min-width:0;padding:11px 12px;border-radius:10px;border:0;font-size:16px}
+  .search button{padding:11px 16px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+  .meta{font-size:.85rem;opacity:.85;margin-top:8px}
+  main{max-width:1180px;margin:0 auto;padding:14px}
+  #map{height:46vh;min-height:280px;border-radius:var(--radius);border:1px solid var(--line);z-index:0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-top:14px}
+  @media (max-width:420px){ .grid{grid-template-columns:1fr} main{padding:10px} }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;overflow:hidden}
+  .card h2{margin:0 0 4px;font-size:1.12rem;display:flex;align-items:center;gap:8px}
+  .card .lead{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+  .big{font-size:1.5rem;font-weight:700;margin:4px 0}
+  .chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:600;color:#fff;vertical-align:middle}
+  .ok{background:var(--ok)} .warn{background:var(--warn)} .bad{background:var(--bad)} .info{background:var(--water)} .grey{background:#7a8580}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:.8rem}
+  .scroll{max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch}
+  ul.plain{list-style:none;padding:0;margin:0}
+  ul.plain li{padding:8px 0;border-bottom:1px solid var(--line)}
+  ul.plain li:last-child{border-bottom:0}
+  .small{font-size:.82rem;color:var(--muted)}
+  .src{margin-top:10px;font-size:.78rem;color:var(--muted);word-break:break-word}
+  .src a{color:inherit}
+  a{color:var(--water)}
+  .loading{color:var(--muted);font-style:italic}
+  .err{color:var(--bad)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.92rem}
+  .kv dt{color:var(--muted)} .kv dd{margin:0}
+  footer{max-width:1180px;margin:10px auto 30px;padding:0 14px;color:var(--muted);font-size:.82rem}
+  .legend{font-size:.8rem;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tæt på</h1>
+  <p id="subtitle">Alt hvad Københavns Kommune ved om netop dette sted – hentet live.</p>
+  <form class="search" id="searchForm" autocomplete="off">
+    <input id="q" type="search" inputmode="search" value="Sumatravej 57 A-E" aria-label="Adresse i Københavns Kommune" placeholder="F.eks. Sumatravej 57 A-E eller Engvej 156">
+    <button type="submit">Vis</button>
+  </form>
+  <div class="meta" id="meta">Henter …</div>
+</header>
+
+<main>
+  <div id="map" role="region" aria-label="Kort"></div>
+  <div class="legend">
+    <span class="dot" style="background:#0f3d3e"></span>Adresse
+    <span class="dot" style="background:var(--tree)"></span>Gadetræ
+    <span class="dot" style="background:var(--accent)"></span>Gravning/råden over vej
+    <span class="dot" style="background:var(--water)"></span>Vand ved 100-årsregn 2110
+    <span class="dot" style="background:#7b4fa3"></span>Toilet/legeplads/bibliotek
+  </div>
+
+  <div class="grid">
+    <section class="card" id="c-adr"><h2>📍 Stedet</h2><p class="lead">Adresse, matrikel og distrikter (DAR via kommunen)</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-trae"><h2>🌳 Træerne udenfor</h2><p class="lead">Kommunens gadetræer inden for 75 m – art og alder</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-grav"><h2>🚧 Hvad graves og tillades på gaden</h2><p class="lead">Aktive og kommende gravetilladelser og råden over vej inden for 250 m</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-ler"><h2>⚡ Ledninger i jorden (LER)</h2><p class="lead">Ledningsejerregistret</p><div class="body"></div></section>
+    <section class="card" id="c-stoej"><h2>🔊 Trafikstøj ved facaden</h2><p class="lead">Kommunens vejstøjkortlægning 2022, beregnet pr. bolig</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-luft"><h2>🌫️ Luftkvalitet på gaden</h2><p class="lead">Copenhagen Air View – målebilsdata pr. vejstykke (kommunens datasæt maj 2021)</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-sol"><h2>☀️ Tagenes solpotentiale</h2><p class="lead">Kommunens solcellepotentiale pr. bygning</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-vand"><h2>🌧️ Under vand ved 100-årsregn i 2110?</h2><p class="lead">Kommunens skybrudsmodel, 100-årshændelse i år 2110</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-plan"><h2>📐 Lokalplan og P-zone</h2><p class="lead">Gældende planer der dækker adressepunktet</p><div class="body loading">Henter …</div></section>
+    <section class="card" id="c-naer"><h2>🚻 Nærmeste toilet, legeplads og bibliotek</h2><p class="lead">Afstand i fugleflugt fra adressen</p><div class="body loading">Henter …</div></section>
+  </div>
+</main>
+
+<footer>
+  Data hentes direkte i din browser fra Københavns Kommunes kortserver (wfs-kbhkort.kk.dk) hver gang siden åbnes. Intet er gemt eller redigeret.
+  Kort: © OpenStreetMap-bidragydere. Siden giver ikke juridisk eller teknisk rådgivning – brug altid den officielle kilde ved beslutninger.
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+const WFS = "https://wfs-kbhkort.kk.dk/k101/ows";
+const DEFAULT_Q = "Sumatravej 57 A-E";
+const NOW = new Date();
+
+/* ---------- hjælpere ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cqlStr = s => "'" + String(s).replace(/'/g, "''") + "'";
+const fmt = (n, d = 0) => (n == null || isNaN(n)) ? "–" : Number(n).toLocaleString("da-DK", {minimumFractionDigits: d, maximumFractionDigits: d});
+const dDato = d => d ? d.toLocaleDateString("da-DK", {day: "numeric", month: "short", year: "numeric"}) : "–";
+
+function wfsUrl(type, params) {
+  const base = {service: "WFS", version: "1.0.0", request: "GetFeature", typeName: "k101:" + type, outputFormat: "json"};
+  const all = Object.assign(base, params);
+  return WFS + "?" + Object.entries(all).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+}
+async function getJSON(url, ms = 25000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, {signal: ctl.signal});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const txt = await r.text();
+    try { return JSON.parse(txt); }
+    catch { throw new Error("Kortserveren svarede ikke med JSON: " + txt.slice(0, 160)); }
+  } finally { clearTimeout(t); }
+}
+function haversine(a, b) { // [lon,lat]
+  const R = 6371000, toR = x => x * Math.PI / 180;
+  const dLat = toR(b[1] - a[1]), dLon = toR(b[0] - a[0]);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a[1])) * Math.cos(toR(b[1])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+function allCoords(g) {
+  if (!g) return [];
+  const out = [];
+  (function walk(c) { if (typeof c[0] === "number") out.push(c); else c.forEach(walk); })(g.coordinates);
+  return out;
+}
+// afstand fra punkt til geometri (meter, lokal plan-tilnærmelse – fint på < 1 km)
+function distToGeom(p, g) {
+  const k = 111320, kx = k * Math.cos(p[1] * Math.PI / 180);
+  const P = c => [(c[0] - p[0]) * kx, (c[1] - p[1]) * k];
+  let best = Infinity;
+  const seg = (a, b) => {
+    const A = P(a), B = P(b), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
+    let t = L ? -(A[0] * dx + A[1] * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+    best = Math.min(best, Math.hypot(A[0] + t * dx, A[1] + t * dy));
+  };
+  const lines = [];
+  (function walk(c, depth) {
+    if (typeof c[0][0] === "number") lines.push(c); else c.forEach(x => walk(x, depth + 1));
+  })(g.type === "Point" ? [[g.coordinates]] : g.type === "MultiPoint" ? [g.coordinates] : g.coordinates, 0);
+  lines.forEach(l => { if (l.length === 1) seg(l[0], l[0]); for (let i = 1; i < l.length; i++) seg(l[i - 1], l[i]); });
+  return best;
+}
+function pointInRing(p, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (((yi > p[1]) !== (yj > p[1])) && (p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function pointInGeom(p, g) {
+  const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+  return polys.some(poly => pointInRing(p, poly[0]) && !poly.slice(1).some(h => pointInRing(p, h)));
+}
+function bbox(E, N, r) { return [E - r, N - r, E + r, N + r].map(v => v.toFixed(1)).join(","); }
+function src(urls) {
+  const t = new Date().toLocaleTimeString("da-DK", {hour: "2-digit", minute: "2-digit"});
+  return `<div class="src">Kilde: Københavns Kommune, hentet kl. ${t} · ` +
+    urls.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">rådata${urls.length > 1 ? " " + (i + 1) : ""}</a>`).join(" · ") + `</div>`;
+}
+function setBody(id, html) { const b = $("#" + id + " .body"); b.classList.remove("loading"); b.innerHTML = html; }
+function fail(id, e, urls = []) {
+  setBody(id, `<p class="err">Kunne ikke hente data fra kommunens kortserver (${esc(e.message || e)}).</p>
+    <p class="small">Mulige årsager: kortserveren er nede, din forbindelse er afbrudt, eller browseren blokerer kaldet. Prøv igen, eller åbn rådata direkte.</p>${urls.length ? src(urls) : ""}`);
+}
+
+/* ---------- kort ---------- */
+const map = L.map("map", {scrollWheelZoom: false, tap: true}).setView([55.6468, 12.6335], 17);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap"}).addTo(map);
+let layers = {};
+function resetLayers() {
+  Object.values(layers).forEach(l => map.removeLayer(l));
+  layers = {
+    adr: L.layerGroup().addTo(map), trae: L.layerGroup().addTo(map), grav: L.layerGroup().addTo(map),
+    vand: L.layerGroup().addTo(map), naer: L.layerGroup().addTo(map)
+  };
+}
+const ll = c => [c[1], c[0]];
+
+/* ---------- adresse-opslag ---------- */
+function parseQuery(q) {
+  const m = q.trim().match(/^(.+?)\s+(\d+)\s*([A-Za-zÆØÅæøå])?\s*(?:-\s*([A-Za-zÆØÅæøå]))?\s*(?:,.*)?$/);
+  if (!m) return null;
+  const vej = m[1].trim(), nr = m[2];
+  let husnr = [nr];
+  if (m[3] && m[4]) {
+    const a = m[3].toUpperCase().charCodeAt(0), b = m[4].toUpperCase().charCodeAt(0);
+    husnr = []; for (let c = Math.min(a, b); c <= Math.max(a, b); c++) husnr.push(nr + String.fromCharCode(c));
+  } else if (m[3]) husnr = [nr + m[3].toUpperCase()];
+  return {vej, nr, husnr, range: !!(m[3] && m[4])};
+}
+
+async function findAddress(q) {
+  const p = parseQuery(q);
+  if (!p) throw new Error("Skriv vejnavn og husnummer, fx “Sumatravej 57 A-E”.");
+  const cql = `vejnavn ILIKE ${cqlStr(p.vej)} AND husnr IN (${p.husnr.map(cqlStr).join(",")})`;
+  const url = wfsUrl("dar_adgangsadresser", {CQL_FILTER: cql,
+    propertyName: "adresse,vejnavn,husnr,kooroest,koornord,longitude,latitude,parkeringszone,parkeringszonekode,kvarternavn,bydelnavn,lokaludvalgnavn,skoledistrikt,matrikelnummer,ejerlavsnavn"});
+  const j = await getJSON(url);
+  const f = (j.features || []).map(x => x.properties).sort((a, b) => a.husnr.localeCompare(b.husnr, "da"));
+  if (!f.length) throw new Error(`Fandt ikke “${q}” i kommunens adresser. Kun adresser i Københavns Kommune kan vises.`);
+  const avg = k => f.reduce((s, x) => s + x[k], 0) / f.length;
+  return {list: f, p, url, lon: avg("longitude"), lat: avg("latitude"), E: avg("kooroest"), N: avg("koornord")};
+}
+
+/* ---------- sektioner ---------- */
+function renderAddress(A) {
+  const a = A.list[0];
+  const label = A.list.length > 1 ? `${a.vejnavn} ${A.list.map(x => x.husnr).join(", ")}` : a.adresse;
+  $("#subtitle").textContent = label + (A.list.length > 1 ? `, ${a.adresse.split(", ").pop()}` : "");
+  document.title = "Tæt på – " + $("#subtitle").textContent;
+  A.list.forEach(x => L.circleMarker([x.latitude, x.longitude], {radius: 7, color: "#fff", weight: 2, fillColor: "#0f3d3e", fillOpacity: 1})
+    .bindPopup(`<b>${esc(x.adresse)}</b><br>Matr.nr. ${esc(x.matrikelnummer)}`).addTo(layers.adr));
+  map.setView([A.lat, A.lon], 18);
+  setBody("c-adr", `<dl class="kv">
+      <dt>Adresse${A.list.length > 1 ? "r" : ""}</dt><dd>${A.list.map(x => esc(x.adresse)).join("<br>")}</dd>
+      <dt>Matrikler</dt><dd>${esc([...new Set(A.list.map(x => x.matrikelnummer))].join(", "))}, ${esc(a.ejerlavsnavn)}</dd>
+      <dt>Kvarter</dt><dd>${esc(a.kvarternavn)}</dd>
+      <dt>Bydel</dt><dd>${esc(a.bydelnavn)}</dd>
+      <dt>Skoledistrikt</dt><dd>${esc(a.skoledistrikt)}</dd>
+    </dl>${src([A.url])}`);
+}
+
+async function renderTrees(A) {
+  const url = wfsUrl("gadetraer", {SRSNAME: "EPSG:4326", BBOX: bbox(A.E, A.N, 75)});
+  try {
+    const j = await getJSON(url);
+    const here = [A.lon, A.lat], yr = NOW.getFullYear();
+    const rows = (j.features || []).map(f => {
+      const p = f.properties, c = f.geometry.coordinates, py = parseInt(p.planteaar, 10);
+      return {p, c, d: haversine(here, c), age: isNaN(py) ? null : yr - py, py: isNaN(py) ? null : py};
+    }).filter(r => r.d <= 75).sort((a, b) => a.d - b.d);
+    rows.forEach(r => L.circleMarker(ll(r.c), {radius: 6, color: "#fff", weight: 1, fillColor: "#2f855a", fillOpacity: .95})
+      .bindPopup(`<b>${esc(r.p.dansk_navn || r.p.slaegtsnavn)}</b> <i>${esc(r.p.traeart)}</i><br>Plantet ${esc(r.p.planteaar)}${r.age != null ? ` (ca. ${r.age} år)` : ""}`).addTo(layers.trae));
+    if (!rows.length) return setBody("c-trae", `<p>Kommunen har ingen registrerede gadetræer inden for 75 m.</p>${src([url])}`);
+    const ages = rows.filter(r => r.age != null).map(r => r.age);
+    const arter = Object.entries(rows.reduce((m, r) => (m[r.p.dansk_navn || r.p.slaegtsnavn || "Ukendt"] = (m[r.p.dansk_navn || r.p.slaegtsnavn || "Ukendt"] || 0) + 1, m), {}))
+      .sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} (${v})`).join(", ");
+    const special = rows.filter(r => r.p.saerligt_trae === "ja" || (r.p.fredet_beskyttet_trae && r.p.fredet_beskyttet_trae !== "Ikke registreret"));
+    setBody("c-trae", `
+      <div class="big">${rows.length} træer</div>
+      <p>${arter}.${ages.length ? ` Alder: ${Math.min(...ages)}–${Math.max(...ages)} år (plantet ${Math.min(...rows.filter(r=>r.py).map(r=>r.py))}–${Math.max(...rows.filter(r=>r.py).map(r=>r.py))}).` : ""}
+      ${special.length ? ` <span class="chip info">${special.length} særlige/beskyttede</span>` : ""}</p>
+      <div class="scroll"><table><thead><tr><th>Afstand</th><th>Træ</th><th>Plantet</th><th>Alder</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${fmt(r.d)} m</td><td>${esc(r.p.dansk_navn || r.p.slaegtsnavn)}<div class="small"><i>${esc(r.p.traeart)}</i></div></td><td>${esc(r.p.planteaar || "–")}</td><td>${r.age != null ? r.age + " år" : "–"}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="small">Alder er beregnet som ${yr} minus planteår; træet kan have været nogle år gammelt ved plantning.</p>${src([url])}`);
+  } catch (e) { fail("c-trae", e, [url]); }
+}
+
+function parseDK(s) { // "31-12-26" eller ISO
+  if (!s) return null;
+  const m = String(s).match(/^(\d{1,2})-(\d{1,2})-(\d{2,4})$/);
+  if (m) { const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[2] - 1, +m[1], 23, 59); }
+  const d = new Date(s); return isNaN(d) ? null : d;
+}
+async function renderDig(A) {
+  const R = 250;
+  const u1 = wfsUrl("gravetilladelser_aktiv_aabne", {SRSNAME: "EPSG:4326", BBOX: bbox(A.E, A.N, R)});
+  const u2 = wfsUrl("raaden_over_vej_events_anonym_aktuelt", {SRSNAME: "EPSG:4326", BBOX: bbox(A.E, A.N, R)});
+  const [r1, r2] = await Promise.allSettled([getJSON(u1), getJSON(u2)]);
+  if (r1.status === "rejected" && r2.status === "rejected") return fail("c-grav", r1.reason, [u1, u2]);
+  const here = [A.lon, A.lat], items = [], seen = new Set();
+  const add = (f, kind) => {
+    const p = f.properties, key = (p.sagsnr || "") + "|" + (p.kategori || "") + "|" + (p.lokation || "");
+    if (seen.has(key)) return; seen.add(key);
+    const start = parseDK(p.projekt_start), slut = parseDK(p.projekt_slut);
+    const status = start && start > NOW ? "Kommende" : (!slut || slut >= NOW ? "I gang" : "Afsluttet");
+    if (status === "Afsluttet") return;
+    items.push({p, kind, g: f.geometry, d: f.geometry ? distToGeom(here, f.geometry) : null, start, slut, status});
+  };
+  if (r1.status === "fulfilled") (r1.value.features || []).forEach(f => add(f, "Gravetilladelse"));
+  if (r2.status === "fulfilled") (r2.value.features || []).forEach(f => add(f, f.properties.sagstype || "Råden over vej"));
+  items.sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9));
+  items.forEach(it => {
+    if (!it.g) return;
+    const style = {color: "#d9822b", weight: 5, fillColor: "#d9822b", fillOpacity: .9, radius: 7};
+    L.geoJSON(it.g, {style: () => style, pointToLayer: (_, latlng) => L.circleMarker(latlng, style)})
+      .bindPopup(`<b>${esc(it.p.kategori || it.kind)}</b><br>${esc(it.p.lokation || "")}<br>${dDato(it.start)} – ${dDato(it.slut)}`).addTo(layers.grav);
+  });
+  const nGang = items.filter(i => i.status === "I gang").length, nKom = items.length - nGang;
+  const warn = (r1.status === "rejected" || r2.status === "rejected") ? `<p class="err small">Et af de to datasæt kunne ikke hentes – listen kan være ufuldstændig.</p>` : "";
+  if (!items.length) return setBody("c-grav", `${warn}<p><span class="chip ok">Roligt</span> Ingen aktive eller kommende tilladelser inden for ${R} m.</p>${src([u1, u2])}`);
+  setBody("c-grav", `${warn}
+    <div class="big">${nGang} i gang · ${nKom} kommende</div>
+    <ul class="plain scroll">${items.slice(0, 25).map(it => `<li>
+      <span class="chip ${it.status === "I gang" ? "warn" : "info"}">${it.status}</span>
+      <b>${esc(it.p.kategori || it.kind)}</b> <span class="small">· ${it.d != null ? fmt(it.d) + " m" : ""}</span><br>
+      ${esc(it.p.lokation || "")}<br>
+      <span class="small">${esc(it.kind)} · ${dDato(it.start)} – ${dDato(it.slut)}
+      ${it.p.tidspunkt_fra && it.p.tidspunkt_fra !== it.p.tidspunkt_til ? ` · kl. ${esc(it.p.tidspunkt_fra)}–${esc(it.p.tidspunkt_til)}` : ""}
+      ${it.p.gravetype ? `<br>Gravetype: ${esc(it.p.gravetype)}` : ""}
+      ${it.p.bygherre ? `<br>Bygherre: ${esc(it.p.bygherre)}${it.p.entreprenoer ? ` · Entreprenør: ${esc(it.p.entreprenoer)}` : ""}` : ""}
+      ${it.p.parkeringspaavirkning ? `<br>Påvirker ca. ${esc(it.p.parkeringspaavirkning)} m² parkering` : ""}
+      ${it.p.veje_spaerret_for_biltrafik === "True" ? `<br><b>Vejen spærret for biltrafik</b>` : ""}
+      · Sag ${esc(it.p.sagsnr || "–")}</span></li>`).join("")}</ul>
+    ${items.length > 25 ? `<p class="small">Viser de 25 nærmeste af ${items.length}.</p>` : ""}${src([u1, u2])}`);
+}
+
+function renderLER(A) {
+  $("#c-ler .body").innerHTML = `
+    <p><span class="chip grey">Ikke offentligt live</span></p>
+    <p>Ledningsejerregistret (LER) udleverer ikke ledningernes placering til en åben webside. Ledningsoplysninger kommer kun som svar på en <b>graveforespørgsel</b>, som en graveaktør opretter med login på ler.dk. Svaret er knyttet til den konkrete forespørgsel og må ikke genbruges som et offentligt kort.</p>
+    <p>Kommunens kortserver har heller ikke et ledningslag for gaden. Derfor viser siden <b>ingen</b> ledninger – hellere ingenting end et gæt.</p>
+    <p class="small">Det tætteste, kommunen selv viser live, er gravetilladelserne ovenfor: de fortæller, hvor nogen har fået lov til at grave ned til ledningerne lige nu.</p>
+    <p>Skal du selv grave ved ${esc(A.list[0].vejnavn)} ${esc(A.list.map(x => x.husnr).join("/"))}: opret en graveforespørgsel på <a href="https://ler.dk" target="_blank" rel="noopener">ler.dk</a> før arbejdet går i gang.</p>`;
+}
+
+function noiseChip(db) {
+  if (db == null) return "";
+  if (db >= 68) return `<span class="chip bad">Over 68 dB</span>`;
+  if (db >= 58) return `<span class="chip warn">Over 58 dB</span>`;
+  return `<span class="chip ok">Under 58 dB</span>`;
+}
+async function renderNoise(A) {
+  const vej = A.list[0].vejnavn;
+  const url = wfsUrl("vejstoej_boliger_2022", {CQL_FILTER: `vejnavn=${cqlStr(vej)} AND husnummer IN (${A.list.map(x => cqlStr(x.husnr)).join(",")})`,
+    propertyName: "husnummer,etage,side,lden,lnight,lden_komm,lden_vd,opfoert"});
+  try {
+    const j = await getJSON(url);
+    const rows = (j.features || []).map(f => f.properties)
+      .sort((a, b) => a.husnummer.localeCompare(b.husnummer, "da") || a.etage - b.etage || String(a.side).localeCompare(b.side));
+    if (!rows.length) return setBody("c-stoej", `<p>Kommunens støjkortlægning har ingen boligpunkter på denne adresse.</p>${src([url])}`);
+    const max = Math.max(...rows.map(r => r.lden)), min = Math.min(...rows.map(r => r.lden));
+    setBody("c-stoej", `
+      <div class="big">${fmt(min, 1)}–${fmt(max, 1)} dB <span class="small">L<sub>den</sub></span> ${noiseChip(max)}</div>
+      <p class="small">L<sub>den</sub> er døgnvægtet gennemsnit; L<sub>night</sub> er natten. Miljøstyrelsens vejledende grænseværdi for vejstøj ved boliger er 58 dB (L<sub>den</sub>).</p>
+      <div class="scroll"><table><thead><tr><th>Bolig</th><th>L<sub>den</sub></th><th>L<sub>night</sub></th><th>Kommuneveje</th><th>Statsveje</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(r.husnummer)}${r.etage ? `, ${esc(r.etage)}. sal` : ""}${r.side ? ` ${esc(r.side)}` : ""}</td><td><b>${fmt(r.lden, 1)}</b></td><td>${fmt(r.lnight, 1)}</td><td>${fmt(r.lden_komm, 1)}</td><td>${fmt(r.lden_vd, 1)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="small">Beregnet på mest støjbelastede facade. Bidrag fra kommuneveje og statsveje (Vejdirektoratet) er vist hver for sig; totalen er en logaritmisk sum, ikke plus.</p>${src([url])}`);
+  } catch (e) { fail("c-stoej", e, [url]); }
+}
+
+async function renderAir(A) {
+  const r = 220, dLat = r / 111320, dLon = r / (111320 * Math.cos(A.lat * Math.PI / 180));
+  const url = wfsUrl("cav_25may2021", {BBOX: [A.lon - dLon, A.lat - dLat, A.lon + dLon, A.lat + dLat].map(v => v.toFixed(6)).join(",")});
+  try {
+    const j = await getJSON(url);
+    const here = [A.lon, A.lat];
+    const ok = v => typeof v === "number" && v > -999;
+    const segs = (j.features || []).map(f => ({p: f.properties, d: distToGeom(here, f.geometry)}))
+      .filter(s => ok(s.p.Mixed_NO2) || ok(s.p.Mixed_UFP) || ok(s.p.Mixed_BC)).sort((a, b) => a.d - b.d);
+    if (!segs.length) return setBody("c-luft", `<p>Målebilerne har ingen gyldige målinger på vejstykker inden for ${r} m.</p>${src([url])}`);
+    const near = segs.slice(0, 5);
+    const avg = k => { const v = near.map(s => s.p[k]).filter(ok); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    setBody("c-luft", `
+      <dl class="kv">
+        <dt>NO₂</dt><dd><b>${fmt(avg("Mixed_NO2"))} µg/m³</b> <span class="small">kvælstofdioxid, primært fra trafik</span></dd>
+        <dt>Ultrafine partikler</dt><dd><b>${fmt(avg("Mixed_UFP"))} pr. cm³</b></dd>
+        <dt>Sod (black carbon)</dt><dd><b>${fmt(avg("Mixed_BC"), 1)} µg/m³</b></dd>
+      </dl>
+      <p class="small">Gennemsnit af de ${near.length} nærmeste målte vejstykker (${fmt(near[0].d)}–${fmt(near[near.length - 1].d)} m væk). Værdierne er langtidsgennemsnit fra mobile målinger i gadeniveau, ikke en aktuel måling i dag.</p>
+      <div class="scroll"><table><thead><tr><th>Afstand</th><th>NO₂</th><th>UFP</th><th>BC</th></tr></thead><tbody>
+      ${near.map(s => `<tr><td>${fmt(s.d)} m</td><td>${ok(s.p.Mixed_NO2) ? fmt(s.p.Mixed_NO2) : "–"}</td><td>${ok(s.p.Mixed_UFP) ? fmt(s.p.Mixed_UFP) : "–"}</td><td>${ok(s.p.Mixed_BC) ? fmt(s.p.Mixed_BC, 1) : "–"}</td></tr>`).join("")}
+      </tbody></table></div>${src([url])}`);
+  } catch (e) { fail("c-luft", e, [url]); }
+}
+
+async function renderSolar(A) {
+  const vej = A.list[0].vejnavn;
+  const pad = h => { const m = h.match(/^(\d+)(.*)$/); return m ? m[1].padStart(3, "0") + m[2] : h; };
+  let url = wfsUrl("solcellepotentiale", {CQL_FILTER: `vejnavn=${cqlStr(vej)} AND hus_nr IN (${A.list.map(x => cqlStr(pad(x.husnr))).join(",")})`,
+    propertyName: "adresse,hus_nr,arealbyg,mwh_pot,mwh_pot_ka,solindstraaling,andel_hoj_solindst,area1000,area900,area800,area_under_800,tagdaekning,opfoerelse_aar"});
+  try {
+    let j = await getJSON(url);
+    if (!(j.features || []).length) {
+      url = wfsUrl("solcellepotentiale", {BBOX: bbox(A.E, A.N, 20)});
+      j = await getJSON(url);
+    }
+    const rows = (j.features || []).map(f => f.properties).sort((a, b) => String(a.hus_nr).localeCompare(String(b.hus_nr), "da"));
+    if (!rows.length) return setBody("c-sol", `<p>Kommunen har ikke beregnet solpotentiale for bygningen.</p>${src([url])}`);
+    const tot = rows.reduce((s, r) => s + (r.mwh_pot || 0), 0);
+    const best = rows.reduce((s, r) => s + (r.area1000 || 0) + (r.area900 || 0), 0);
+    setBody("c-sol", `
+      <div class="big">${fmt(tot, 1)} MWh/år</div>
+      <p>Samlet teoretisk elproduktion for ${rows.length} ${rows.length === 1 ? "tag" : "tage"}. Heraf ${fmt(best, 1)} m² tagflade med over 900 kWh/m² sol om året.</p>
+      <div class="scroll"><table><thead><tr><th>Bygning</th><th>MWh/år</th><th>Vurdering</th><th>Høj sol</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(String(r.adresse || "").replace(/ 0+(\d)/, " $1"))}<div class="small">${fmt(r.arealbyg)} m² · ${esc(r.tagdaekning || "")} · ${esc(r.opfoerelse_aar || "")}</div></td>
+        <td><b>${fmt(r.mwh_pot, 1)}</b></td><td>${esc(r.mwh_pot_ka || "–")}</td><td>${r.andel_hoj_solindst != null ? fmt(r.andel_hoj_solindst * 100) + " %" : "–"}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="small">“Høj sol” = andel af tagfladen med høj solindstråling. Tagfladefordeling (m²): &gt;1000 / 900–1000 / 800–900 / &lt;800 kWh/m²/år står i rådata.</p>${src([url])}`);
+  } catch (e) { fail("c-sol", e, [url]); }
+}
+
+async function renderFlood(A) {
+  const url = wfsUrl("f2110cds100_1_077", {SRSNAME: "EPSG:4326", BBOX: bbox(A.E, A.N, 90)});
+  try {
+    const j = await getJSON(url);
+    const feats = j.features || [];
+    const cols = ["#90cdf4", "#4299e1", "#2b6cb0", "#1a365d"];
+    feats.forEach(f => L.geoJSON(f.geometry, {style: {color: cols[Math.min(f.properties.gridcode, 3)] || "#2b6cb0", weight: 0, fillOpacity: .55}})
+      .bindPopup(`Vand ved 100-årsregn 2110<br>Klasse (gridcode): ${esc(f.properties.gridcode)}`).addTo(layers.vand));
+    const pts = A.list.map(x => ({x, p: [x.longitude, x.latitude]}));
+    const res = pts.map(({x, p}) => {
+      const hit = feats.find(f => pointInGeom(p, f.geometry));
+      const dmin = feats.length ? Math.min(...feats.map(f => distToGeom(p, f.geometry))) : null;
+      return {x, hit, dmin};
+    });
+    const anyHit = res.some(r => r.hit);
+    const nearest = Math.min(...res.map(r => r.dmin ?? Infinity));
+    const head = anyHit
+      ? `<p><span class="chip bad">Ja – vand ved adressepunkt</span></p>`
+      : nearest <= 10 ? `<p><span class="chip warn">Vand helt tæt på</span></p>`
+      : feats.length ? `<p><span class="chip ok">Ikke ved adressepunktet</span></p>` : `<p><span class="chip ok">Ingen vandflader inden for 90 m</span></p>`;
+    const klasser = [...new Set(feats.map(f => f.properties.gridcode))].sort();
+    setBody("c-vand", `${head}
+      <ul class="plain">${res.map(r => `<li><b>${esc(r.x.husnr)}</b>: ${r.hit ? `ligger i en vandflade (klasse ${esc(r.hit.properties.gridcode)})`
+        : r.dmin != null && isFinite(r.dmin) ? `nærmeste vandflade ${fmt(r.dmin)} m væk` : "ingen vandflader i nærheden"}</li>`).join("")}</ul>
+      <p class="small">${feats.length} vandflader inden for 90 m, klasser ${klasser.join(", ") || "–"} (vist med blåt på kortet – mørkere = højere klasse). Kommunen publicerer ikke klassernes vanddybder i selve tjenesten, så siden oversætter dem ikke til centimeter. Adressepunktet er DAR-punktet, ikke hele huset; vand tæt ved facaden kan stadig ramme kælder og indgang.</p>${src([url])}`);
+  } catch (e) { fail("c-vand", e, [url]); }
+}
+
+async function renderPlan(A) {
+  const url = wfsUrl("lokalplaner_kk", {CQL_FILTER: `INTERSECTS(wkb_geometry,POINT(${A.E.toFixed(2)} ${A.N.toFixed(2)}))`,
+    propertyName: "plannr,plannavn,lp_status,lp_vedtaget_br,bekgjort,anvendelse,link,plantype"});
+  const a = A.list[0];
+  const pz = `<dl class="kv"><dt>P-zone</dt><dd><b>${esc(a.parkeringszone || "Ingen registreret")}</b>${a.parkeringszonekode ? ` <span class="small">(kode ${esc(a.parkeringszonekode)})</span>` : ""}</dd></dl>`;
+  try {
+    const j = await getJSON(url);
+    const rows = (j.features || []).map(f => f.properties);
+    const plans = rows.length ? `<ul class="plain">${rows.map(p => `<li><b>${esc(p.plantype || "Plan")} nr. ${esc(p.plannr)}: ${esc(p.plannavn)}</b><br>
+        <span class="small">${esc(p.lp_status || "")}${p.lp_vedtaget_br ? ` · vedtaget ${dDato(new Date(p.lp_vedtaget_br))}` : ""}${p.bekgjort ? ` · bekendtgjort ${dDato(new Date(p.bekgjort))}` : ""}</span>
+        ${p.anvendelse && p.anvendelse !== "Se dokument" ? `<br>Anvendelse: ${esc(p.anvendelse)}` : ""}
+        ${p.link ? `<br><a href="${esc(p.link)}" target="_blank" rel="noopener">Læs planen (PDF)</a>` : ""}</li>`).join("")}</ul>`
+      : `<p>Ingen lokalplan dækker adressepunktet. Så gælder kommuneplanens rammer og byggeloven.</p>`;
+    setBody("c-plan", `${plans}${pz}${src([url, A.url])}`);
+  } catch (e) {
+    setBody("c-plan", `<p class="err">Lokalplan kunne ikke hentes (${esc(e.message)}).</p>${pz}${src([url, A.url])}`);
+  }
+}
+
+async function renderNearest(A) {
+  const here = [A.lon, A.lat];
+  const defs = [
+    {key: "toilet", icon: "🚻", label: "Toilet", types: ["toilet_puma_agg_tmf_kk"],
+     keep: p => !p.status || p.status === "IDrift",
+     name: p => p.toilet_lokalitet || p.vejnavn_husnummer || "Offentligt toilet",
+     info: p => [p.vejnavn_husnummer, p.aabningstid_doegn, p.aabningsperiode, p.handicapadgang === "Ja" ? "handicapadgang" : null].filter(Boolean).join(" · ")},
+    {key: "lege", icon: "🛝", label: "Legeplads", types: ["legeplads"], keep: () => true,
+     name: p => p.navn, info: p => [p.adressebeskrivelse, p.legeplads_type].filter(Boolean).join(" · "), link: p => p.link},
+    {key: "bib", icon: "📚", label: "Bibliotek", types: ["biblioteker"], keep: () => true,
+     name: p => p.navn, info: p => [p.adresse, p.post_nr, p.postdistrikt].filter(Boolean).join(" "), link: p => p.link}
+  ];
+  const urls = [];
+  const blocks = await Promise.all(defs.map(async d => {
+    const res = await Promise.allSettled(d.types.map(t => { const u = wfsUrl(t, {SRSNAME: "EPSG:4326"}); urls.push(u); return getJSON(u); }));
+    const feats = res.filter(r => r.status === "fulfilled").flatMap(r => r.value.features || []);
+    if (!feats.length && res.every(r => r.status === "rejected")) return {d, err: res[0].reason};
+    const list = feats.filter(f => f.geometry && d.keep(f.properties)).map(f => {
+      const c = allCoords(f.geometry)[0]; return {f, c, dist: haversine(here, c)};
+    }).sort((a, b) => a.dist - b.dist).slice(0, 3);
+    return {d, list};
+  }));
+  const html = blocks.map(({d, list, err}) => {
+    if (err) return `<li><b>${d.icon} ${d.label}</b><br><span class="err small">Kunne ikke hentes (${esc(err.message)})</span></li>`;
+    if (!list.length) return `<li><b>${d.icon} ${d.label}</b><br><span class="small">Ingen fundet.</span></li>`;
+    const [n, ...rest] = list, p = n.f.properties;
+    L.circleMarker(ll(n.c), {radius: 8, color: "#fff", weight: 2, fillColor: "#7b4fa3", fillOpacity: 1})
+      .bindPopup(`${d.icon} <b>${esc(d.name(p))}</b><br>${fmt(n.dist)} m`).addTo(layers.naer);
+    const route = `https://www.google.com/maps/dir/?api=1&destination=${n.c[1]},${n.c[0]}&travelmode=walking`;
+    return `<li><b>${d.icon} ${d.label}: ${esc(d.name(p))}</b> <span class="chip info">${n.dist < 1000 ? fmt(n.dist) + " m" : fmt(n.dist / 1000, 1) + " km"}</span><br>
+      <span class="small">${esc(d.info(p))}</span><br>
+      <a href="${route}" target="_blank" rel="noopener">Gå derhen</a>${d.link && d.link(p) ? ` · <a href="${esc(d.link(p))}" target="_blank" rel="noopener">Mere info</a>` : ""}
+      ${rest.length ? `<div class="small">Dernæst: ${rest.map(r => `${esc(d.name(r.f.properties))} (${r.dist < 1000 ? fmt(r.dist) + " m" : fmt(r.dist / 1000, 1) + " km"})`).join(", ")}</div>` : ""}</li>`;
+  }).join("");
+  setBody("c-naer", `<ul class="plain">${html}</ul><p class="small">Kun kommunens offentlige toiletter med status “i drift” (toiletter i institutioner er udeladt). Åbningstider kan variere med sæsonen – tjek på stedet.</p>${src(urls)}`);
+}
+
+/* ---------- kør ---------- */
+async function run(q) {
+  resetLayers();
+  document.querySelectorAll(".card .body").forEach(b => { if (!b.closest("#c-ler")) { b.classList.add("loading"); b.textContent = "Henter …"; } });
+  $("#meta").textContent = "Henter live fra Københavns Kommunes kortserver …";
+  let A;
+  try { A = await findAddress(q); }
+  catch (e) {
+    $("#meta").textContent = "";
+    document.querySelectorAll(".card .body").forEach(b => { if (!b.closest("#c-ler")) { b.classList.remove("loading"); b.innerHTML = `<p class="err">${esc(e.message)}</p>`; } });
+    return;
+  }
+  renderAddress(A); renderLER(A);
+  await Promise.allSettled([renderTrees(A), renderDig(A), renderNoise(A), renderAir(A), renderSolar(A), renderFlood(A), renderPlan(A), renderNearest(A)]);
+  $("#meta").textContent = "Opdateret live " + new Date().toLocaleString("da-DK", {dateStyle: "long", timeStyle: "short"}) + " · kilde: wfs-kbhkort.kk.dk";
+}
+$("#searchForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const q = $("#q").value.trim() || DEFAULT_Q;
+  try { history.replaceState(null, "", "#" + encodeURIComponent(q)); } catch {}
+  $("#q").blur(); run(q);
+});
+const start = decodeURIComponent((location.hash || "").slice(1)) || DEFAULT_Q;
+$("#q").value = start;
+run(start);
+</script>
+</body>
+</html>
